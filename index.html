@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tongenerator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --green: #00ff88; --green-dim: #00aa55; --green-glow: rgba(0,255,136,0.15); --bg: #0a0f0a; --panel: #0d140d; --border: #1a2e1a; }
+  body {
+    background: var(--bg); color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background: repeating-linear-gradient(to bottom, transparent 0px, transparent 3px, rgba(0,0,0,0.12) 3px, rgba(0,0,0,0.12) 4px);
+    pointer-events: none; z-index: 100;
+  }
+  body::after {
+    content: ''; position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.65) 100%);
+    pointer-events: none; z-index: 99;
+  }
+  header { text-align: center; margin-bottom: 24px; }
+  h1 {
+    font-family: 'Orbitron', monospace; font-size: clamp(1.2rem, 4vw, 2rem);
+    font-weight: 700; letter-spacing: 0.15em;
+    text-shadow: 0 0 20px var(--green), 0 0 40px var(--green-dim); margin-bottom: 6px;
+  }
+  .subtitle { font-size: 0.75rem; color: var(--green-dim); letter-spacing: 0.2em; }
+
+  .chassis {
+    background: var(--panel); border: 2px solid var(--border); border-radius: 12px;
+    padding: 28px; width: 100%; max-width: 620px;
+    box-shadow: 0 0 40px rgba(0,255,136,0.05), inset 0 1px 0 rgba(255,255,255,0.03);
+    display: flex; flex-direction: column; gap: 28px;
+  }
+
+  /* Big frequency display */
+  .freq-display {
+    background: #050f07; border: 2px solid #1a3020; border-radius: 8px;
+    padding: 24px; text-align: center;
+    box-shadow: 0 0 30px rgba(0,255,136,0.06) inset;
+    position: relative; overflow: hidden;
+  }
+  .freq-display::before {
+    content: ''; position: absolute; inset: 0;
+    background: repeating-linear-gradient(to bottom, transparent 0px, transparent 3px, rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px);
+    pointer-events: none;
+  }
+  .freq-number {
+    font-family: 'Orbitron', monospace; font-size: clamp(2.5rem, 10vw, 4.5rem);
+    font-weight: 700; line-height: 1;
+    text-shadow: 0 0 30px var(--green), 0 0 60px var(--green-dim);
+    letter-spacing: 0.05em;
+  }
+  .freq-unit {
+    font-family: 'Orbitron', monospace; font-size: 1rem;
+    color: var(--green-dim); letter-spacing: 0.3em; margin-top: 6px;
+  }
+
+  /* Note name */
+  .note-name {
+    font-family: 'Orbitron', monospace; font-size: 0.8rem;
+    color: var(--green-dim); letter-spacing: 0.2em; margin-top: 8px;
+    min-height: 1.2em;
+  }
+
+  /* Slider */
+  .slider-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .slider-label { font-size: 0.65rem; color: var(--green-dim); letter-spacing: 0.2em; text-transform: uppercase; display: flex; justify-content: space-between; }
+  input[type=range].freq-slider {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 6px; background: var(--border); border-radius: 3px; outline: none;
+  }
+  input[type=range].freq-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 22px; height: 22px;
+    background: var(--green); border-radius: 50%; cursor: pointer;
+    box-shadow: 0 0 12px var(--green), 0 0 24px var(--green-dim);
+    transition: transform 0.1s;
+  }
+  input[type=range].freq-slider:active::-webkit-slider-thumb { transform: scale(1.2); }
+
+  /* Volume slider */
+  input[type=range].vol-slider {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 4px; background: var(--border); border-radius: 2px; outline: none;
+  }
+  input[type=range].vol-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px;
+    background: var(--green); border-radius: 50%; cursor: pointer;
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  /* Preset notes */
+  .preset-section { display: flex; flex-direction: column; gap: 10px; }
+  .preset-label { font-size: 0.65rem; color: var(--green-dim); letter-spacing: 0.2em; text-transform: uppercase; }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; }
+  .preset-btn {
+    font-family: 'Orbitron', monospace; font-size: 0.7rem; font-weight: 700;
+    letter-spacing: 0.08em; padding: 8px 14px;
+    border: 1px solid var(--border); background: transparent; color: var(--green-dim);
+    border-radius: 4px; cursor: pointer; transition: all 0.15s;
+  }
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--green); color: var(--green);
+    background: var(--green-glow); box-shadow: 0 0 12px rgba(0,255,136,0.2);
+  }
+
+  /* Waveform */
+  .wave-section { display: flex; flex-direction: column; gap: 10px; }
+  .wave-label { font-size: 0.65rem; color: var(--green-dim); letter-spacing: 0.2em; text-transform: uppercase; }
+  .waves { display: flex; gap: 8px; flex-wrap: wrap; }
+  .wave-btn {
+    font-family: 'Share Tech Mono', monospace; font-size: 0.75rem;
+    padding: 8px 16px; border: 1px solid var(--border);
+    background: transparent; color: var(--green-dim);
+    border-radius: 4px; cursor: pointer; transition: all 0.15s;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .wave-btn:hover { border-color: var(--green); color: var(--green); background: var(--green-glow); }
+  .wave-btn.active { border-color: var(--green); color: var(--green); background: var(--green-glow); box-shadow: 0 0 12px rgba(0,255,136,0.2); }
+
+  /* Big play button */
+  .play-btn {
+    font-family: 'Orbitron', monospace; font-size: 1rem; font-weight: 700;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    padding: 18px; width: 100%;
+    border: 2px solid var(--green); background: transparent; color: var(--green);
+    border-radius: 8px; cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 0 15px rgba(0,255,136,0.1);
+  }
+  .play-btn:hover { background: var(--green-glow); box-shadow: 0 0 30px rgba(0,255,136,0.3); }
+  .play-btn.playing {
+    background: var(--green); color: #050f07;
+    box-shadow: 0 0 40px rgba(0,255,136,0.6);
+    animation: throb 1s infinite;
+  }
+  @keyframes throb { 0%,100%{ box-shadow: 0 0 40px rgba(0,255,136,0.6); } 50%{ box-shadow: 0 0 60px rgba(0,255,136,0.9); } }
+
+  .controls-row { display: flex; gap: 16px; align-items: flex-end; }
+  .vol-wrap { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .manual-input {
+    font-family: 'Orbitron', monospace; font-size: 1rem;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--green); border-radius: 4px; padding: 8px 12px;
+    width: 120px; outline: none; text-align: center;
+  }
+  .manual-input:focus { border-color: var(--green); box-shadow: 0 0 10px rgba(0,255,136,0.2); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>♪ TONGENERATOR</h1>
+  <p class="subtitle">Frequenz · Wellenform · Echtzeit</p>
+</header>
+
+<div class="chassis">
+
+  <!-- Frequency display -->
+  <div class="freq-display">
+    <div class="freq-number" id="freqDisplay">440</div>
+    <div class="freq-unit">Hz</div>
+    <div class="note-name" id="noteName">A4 — Kammerton</div>
+  </div>
+
+  <!-- Frequency slider -->
+  <div class="slider-wrap">
+    <div class="slider-label">
+      <span>Frequenz</span>
+      <span><input type="number" class="manual-input" id="manualFreq" value="440" min="20" max="20000"> Hz</span>
+    </div>
+    <input type="range" class="freq-slider" id="freqSlider" min="20" max="20000" value="440" step="1">
+    <div class="slider-label"><span>20 Hz</span><span>20.000 Hz</span></div>
+  </div>
+
+  <!-- Volume -->
+  <div class="slider-wrap">
+    <div class="slider-label"><span>Lautstärke</span><span id="volLabel">70%</span></div>
+    <input type="range" class="vol-slider" id="volSlider" min="0" max="100" value="70">
+  </div>
+
+  <!-- Waveforms -->
+  <div class="wave-section">
+    <div class="wave-label">Wellenform</div>
+    <div class="waves">
+      <button class="wave-btn active" onclick="setWave('sine')">∿ Sinus</button>
+      <button class="wave-btn" onclick="setWave('square')">⊓ Rechteck</button>
+      <button class="wave-btn" onclick="setWave('triangle')">∧ Dreieck</button>
+      <button class="wave-btn" onclick="setWave('sawtooth')">⋰ Sägezahn</button>
+    </div>
+  </div>
+
+  <!-- Presets -->
+  <div class="preset-section">
+    <div class="preset-label">Schnellwahl Töne</div>
+    <div class="presets" id="presets">
+      <button class="preset-btn" onclick="setFreq(261.63)">C4<br><small>262 Hz</small></button>
+      <button class="preset-btn" onclick="setFreq(329.63)">E4<br><small>330 Hz</small></button>
+      <button class="preset-btn" onclick="setFreq(392.00)">G4<br><small>392 Hz</small></button>
+      <button class="preset-btn active" onclick="setFreq(440.00)">A4<br><small>440 Hz</small></button>
+      <button class="preset-btn" onclick="setFreq(523.25)">C5<br><small>523 Hz</small></button>
+      <button class="preset-btn" onclick="setFreq(1000)">1 kHz<br><small>1000 Hz</small></button>
+      <button class="preset-btn" onclick="setFreq(100)">Bass<br><small>100 Hz</small></button>
+      <button class="preset-btn" onclick="setFreq(5000)">Hoch<br><small>5000 Hz</small></button>
+    </div>
+  </div>
+
+  <!-- Play button -->
+  <button class="play-btn" id="playBtn" onclick="togglePlay()">▶ TON STARTEN</button>
+
+</div>
+
+<script>
+let audioCtx, oscillator, gainNode;
+let playing = false;
+let currentWave = 'sine';
+let currentFreq = 440;
+
+const NOTE_NAMES = [
+  ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],
+];
+
+function freqToNote(freq) {
+  const noteNum = 12 * (Math.log2(freq / 440)) + 69;
+  const rounded = Math.round(noteNum);
+  const octave = Math.floor(rounded / 12) - 1;
+  const note = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][rounded % 12];
+  const cents = Math.round((noteNum - rounded) * 100);
+  const centsStr = cents === 0 ? '' : (cents > 0 ? ` +${cents}¢` : ` ${cents}¢`);
+  if (freq === 440) return 'A4 — Kammerton';
+  return `${note}${octave}${centsStr}`;
+}
+
+function updateDisplay(freq) {
+  document.getElementById('freqDisplay').textContent = Math.round(freq);
+  document.getElementById('noteName').textContent = freqToNote(freq);
+}
+
+// Logarithmic slider mapping for better feel
+function sliderToFreq(val) {
+  return Math.round(Math.pow(10, Math.log10(20) + (val / 20000) * (Math.log10(20000) - Math.log10(20))));
+}
+function freqToSlider(freq) {
+  return Math.round(20000 * (Math.log10(freq) - Math.log10(20)) / (Math.log10(20000) - Math.log10(20)));
+}
+
+document.getElementById('freqSlider').addEventListener('input', function() {
+  const freq = sliderToFreq(this.value);
+  currentFreq = freq;
+  document.getElementById('manualFreq').value = freq;
+  updateDisplay(freq);
+  if (playing && oscillator) oscillator.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.01);
+});
+
+document.getElementById('manualFreq').addEventListener('input', function() {
+  const freq = Math.min(20000, Math.max(20, parseInt(this.value) || 440));
+  currentFreq = freq;
+  document.getElementById('freqSlider').value = freqToSlider(freq);
+  updateDisplay(freq);
+  if (playing && oscillator) oscillator.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.01);
+});
+
+document.getElementById('volSlider').addEventListener('input', function() {
+  const vol = this.value / 100;
+  document.getElementById('volLabel').textContent = this.value + '%';
+  if (gainNode) gainNode.gain.setTargetAtTime(vol * 0.5, audioCtx.currentTime, 0.01);
+});
+
+function setFreq(freq) {
+  currentFreq = freq;
+  document.getElementById('freqSlider').value = freqToSlider(freq);
+  document.getElementById('manualFreq').value = Math.round(freq);
+  updateDisplay(freq);
+  if (playing && oscillator) oscillator.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.01);
+}
+
+function setWave(type) {
+  currentWave = type;
+  document.querySelectorAll('.wave-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  if (playing && oscillator) oscillator.type = type;
+}
+
+function togglePlay() {
+  if (playing) {
+    stopTone();
+  } else {
+    startTone();
+  }
+}
+
+function startTone() {
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  oscillator = audioCtx.createOscillator();
+  gainNode   = audioCtx.createGain();
+
+  oscillator.type = currentWave;
+  oscillator.frequency.value = currentFreq;
+
+  const vol = document.getElementById('volSlider').value / 100;
+  gainNode.gain.value = 0;
+  gainNode.gain.setTargetAtTime(vol * 0.5, audioCtx.currentTime, 0.05);
+
+  oscillator.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
+  oscillator.start();
+
+  playing = true;
+  const btn = document.getElementById('playBtn');
+  btn.textContent = '■ TON STOPPEN';
+  btn.classList.add('playing');
+}
+
+function stopTone() {
+  if (gainNode) gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+  setTimeout(() => {
+    if (oscillator) oscillator.stop();
+    if (audioCtx) audioCtx.close();
+  }, 150);
+  playing = false;
+  const btn = document.getElementById('playBtn');
+  btn.textContent = '▶ TON STARTEN';
+  btn.classList.remove('playing');
+}
+
+// Init display
+updateDisplay(440);
+document.getElementById('freqSlider').value = freqToSlider(440);
+</script>
+</body>
+</html>
